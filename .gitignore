@@ -1,0 +1,29 @@
+node_modules/
+dist/
+coverage/
+
+# GRIB files can be very large
+*.grib2
+*.grb2
+*.grib
+*.grb
+
+# Polar files may contain proprietary data — users provide their own
+# (fixtures in test/fixtures/ are committed intentionally)
+
+# Environment / secrets
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# VSCode local settings (workspace-level committed, user-level ignored)
+.vscode/settings.local.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Plugin data directory (created at runtime by SK server)
+plugin-data/
