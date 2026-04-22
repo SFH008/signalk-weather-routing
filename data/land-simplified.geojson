@@ -1,0 +1,8 @@
+{
+  "_comment": "PLACEHOLDER — replace with a proper GSHHS-derived land mask for production use.",
+  "_instructions": "Generate from GSHHS data: https://www.soest.hawaii.edu/pwessel/gshhg/",
+  "_tool": "mapshaper or ogr2ogr can simplify and convert to GeoJSON",
+  "_example": "mapshaper gshhs_l_L1.shp -simplify 2% -o format=geojson land-simplified.geojson",
+  "type": "FeatureCollection",
+  "features": []
+}
