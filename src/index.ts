@@ -82,6 +82,59 @@ module.exports = (app: SkApp) => {
     },
 
     registerWithRouter(router: Router) {
+      // ── GRIB file endpoints ─────────────────────────────────────────────────
+
+      router.post('/grib', upload.single('file'), (req: Request, res: Response) => {
+        if (!req.file) {
+          res.status(400).json({ error: 'No file uploaded. Use multipart/form-data with field "file".' })
+          return
+        }
+        try {
+          const gribDir = require('path').join(dataDir, 'gribs')
+          require('fs').mkdirSync(gribDir, { recursive: true })
+          const gribId = req.file.originalname.replace(/\s+/g, '_')
+          const gribPath = require('path').join(gribDir, gribId)
+          require('fs').writeFileSync(gribPath, req.file.buffer)
+          const stats = require('fs').statSync(gribPath)
+          res.status(201).json({
+            gribId,
+            filename: req.file.originalname,
+            sizeBytes: stats.size,
+            uploadedAt: new Date().toISOString(),
+          })
+        } catch (err) {
+          res.status(400).json({ error: (err as Error).message })
+        }
+      })
+
+      router.get('/gribs', (_req: Request, res: Response) => {
+        try {
+          const gribDir = require('path').join(dataDir, 'gribs')
+          if (!require('fs').existsSync(gribDir)) { res.json([]); return }
+          const files = require('fs').readdirSync(gribDir) as string[]
+          const list = files.map((f: string) => {
+            const stats = require('fs').statSync(require('path').join(gribDir, f))
+            return { gribId: f, sizeBytes: stats.size, uploadedAt: stats.mtime }
+          })
+          res.json(list)
+        } catch (err) {
+          res.status(500).json({ error: (err as Error).message })
+        }
+      })
+
+      router.delete('/grib/:id', (req: Request, res: Response) => {
+        try {
+          const gribPath = require('path').join(dataDir, 'gribs', String(req.params.id))
+          if (!require('fs').existsSync(gribPath)) {
+            res.status(404).json({ error: `GRIB file '${String(req.params.id)}' not found` }); return
+          }
+          require('fs').unlinkSync(gribPath)
+          res.status(204).send()
+        } catch (err) {
+          res.status(500).json({ error: (err as Error).message })
+        }
+      })
+
       // ── Polar endpoints ─────────────────────────────────────────────────────
 
       router.post('/polar', upload.single('file'), (req: Request, res: Response) => {
@@ -183,6 +236,14 @@ module.exports = (app: SkApp) => {
       const req = job.request
       const polar = polarStore.load(req.polarId)
       const weather = req.weatherSource === 'grib' ? new GribAdapter() : new OpenMeteoAdapter()
+
+      // If GRIB source selected, load the file before routing
+      if (req.weatherSource === 'grib') {
+        if (!req.gribId) throw new Error('gribId is required when weatherSource is "grib"')
+        const gribPath = require('path').join(dataDir, 'gribs', req.gribId)
+        await (weather as GribAdapter).loadFile(gribPath)
+      }
+
       const options: Partial<RoutingOptions> = req.options ?? {}
 
       const result: EngineResult = await engine.compute(

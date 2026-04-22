@@ -242,6 +242,61 @@ describe('Plugin endpoints', () => {
     })
   })
 
+  // ── GRIB file endpoints ─────────────────────────────────────────────────────
+
+  describe('POST /grib', () => {
+    it('returns 400 when no file is attached', async () => {
+      const res = await request(app).post('/plugins/signalk-weather-routing/grib')
+      expect(res.status).toBe(400)
+      expect(res.body.error).toMatch(/No file/)
+    })
+
+    it('accepts a file upload and returns 201 with metadata', async () => {
+      const fakeGrib = Buffer.from('GRIB fake binary content for testing')
+      const res = await request(app)
+        .post('/plugins/signalk-weather-routing/grib')
+        .attach('file', fakeGrib, 'gfs_2025041900.grib2')
+
+      expect(res.status).toBe(201)
+      expect(res.body.gribId).toBe('gfs_2025041900.grib2')
+      expect(res.body.sizeBytes).toBe(fakeGrib.length)
+      expect(res.body.uploadedAt).toBeDefined()
+    })
+  })
+
+  describe('GET /gribs', () => {
+    it('returns 200 with an array', async () => {
+      const res = await request(app).get('/plugins/signalk-weather-routing/gribs')
+      expect(res.status).toBe(200)
+      expect(Array.isArray(res.body)).toBe(true)
+    })
+
+    it('includes the previously uploaded GRIB file', async () => {
+      const res = await request(app).get('/plugins/signalk-weather-routing/gribs')
+      const ids = (res.body as Array<{ gribId: string }>).map((g) => g.gribId)
+      expect(ids).toContain('gfs_2025041900.grib2')
+    })
+  })
+
+  describe('DELETE /grib/:id', () => {
+    it('deletes an uploaded GRIB file and returns 204', async () => {
+      // Upload a temp GRIB
+      await request(app)
+        .post('/plugins/signalk-weather-routing/grib')
+        .attach('file', Buffer.from('temp'), 'temp_delete.grib2')
+
+      const res = await request(app)
+        .delete('/plugins/signalk-weather-routing/grib/temp_delete.grib2')
+      expect(res.status).toBe(204)
+    })
+
+    it('returns 404 for a GRIB file that does not exist', async () => {
+      const res = await request(app)
+        .delete('/plugins/signalk-weather-routing/grib/doesnotexist.grib2')
+      expect(res.status).toBe(404)
+    })
+  })
+
   describe('DELETE /polar/:id', () => {
     it('returns 204 after deleting an existing polar', async () => {
       // Upload a temporary polar to delete
