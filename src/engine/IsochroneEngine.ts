@@ -1,6 +1,7 @@
 import { Position, RoutePoint, IsochroneRing, RoutingOptions, DEFAULT_OPTIONS, BoundingBox } from '../types'
 import { WeatherAdapter } from '../weather/WeatherAdapter'
 import { PolarTable } from '../polar/PolarTable'
+import { LandGrid } from './LandGrid'
 
 const DEG_TO_RAD = Math.PI / 180
 const RAD_TO_DEG = 180 / Math.PI
@@ -27,6 +28,12 @@ export interface EngineResult {
  */
 export class IsochroneEngine {
   private aborted = false
+  private landGrid: LandGrid
+
+  constructor(landMaskPath?: string) {
+    // LandGrid silently disables itself if the mask file is not present
+    this.landGrid = new LandGrid(landMaskPath)
+  }
 
   async compute(
     start: Position,
@@ -128,6 +135,9 @@ export class IsochroneEngine {
 
       const distNm = boatSpeed * stepHours
       const nextPos = this.projectPosition(point.position, bearing, distNm)
+
+      // Skip positions on land when avoidLand is enabled
+      if (opts.avoidLand && this.landGrid.isOnLand(nextPos)) continue
 
       candidates.push({
         position: nextPos,
